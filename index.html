@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>数字ならべゲーム（懇親会用）</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14213d;color:#fff;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+main{max-width:460px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 12px;text-align:center}
+h2{font-size:1rem;margin:18px 0 6px}
+.card{background:#fff;color:#14213d;border-radius:16px;padding:14px;margin:12px 0;text-align:center}
+button,input{font:inherit;border:0;border-radius:10px;padding:12px;width:100%}
+button{font-weight:700;background:#2c3e66;color:#fff;cursor:pointer;touch-action:manipulation;margin-top:10px}
+button.main{background:#fca311;color:#14213d;font-size:1.1rem;padding:16px}
+button:disabled{opacity:.35}
+input{background:#fff;color:#14213d;text-align:center;font-size:1.2rem}
+#code{font-size:3rem;font-weight:800;letter-spacing:.2em;line-height:1.2}
+#num{min-height:150px;background:#e9ecf5;color:#14213d;font-size:5rem;line-height:1}
+#num.hidden{font-size:1.2rem;line-height:1.6}
+#theme{font-size:1.35rem;font-weight:800}
+.scale{display:flex;justify-content:space-between;gap:12px;font-size:.85rem}
+.meta{display:flex;justify-content:space-between;font-size:.95rem}
+ul.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #ddd}
+.list li.miss{background:#ffd6d6}
+.list button{width:auto;margin:0;padding:4px 10px;font-size:.8rem}
+#result{font-size:1.5rem;font-weight:800}
+#error{background:#b00020;border-radius:10px;padding:10px;margin-bottom:10px}
+dialog{width:min(92vw,440px);max-height:85vh;border:0;border-radius:16px;padding:16px;color:#14213d}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div id="error" hidden></div>
+
+<section id="home">
+  <h1>数字ならべゲーム</h1>
+  <input id="name" maxlength="12" placeholder="ニックネーム">
+  <h2>参加する</h2>
+  <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="部屋コード（4桁）">
+  <button class="main" id="join">この部屋に参加</button>
+  <h2>ホスト（グループで1人）</h2>
+  <button id="create">部屋を作る</button>
+</section>
+
+<section id="lobby" hidden>
+  <div class="card"><div>部屋コード</div><div id="code"></div></div>
+  <button id="share">招待リンクをコピー</button>
+  <h2 id="count"></h2>
+  <div class="card"><ul class="list" id="members"></ul></div>
+  <button class="main" id="start">ゲーム開始</button>
+  <p id="waiting">ホストが開始するのを待っています…</p>
+</section>
+
+<section id="game" hidden>
+  <div class="meta"><span id="info"></span><span id="life"></span></div>
+  <div class="card">
+    <div>お題</div><div id="theme"></div>
+    <div class="scale"><span id="low"></span><span id="high"></span></div>
+  </div>
+  <button id="num" class="hidden"></button>
+  <button class="main" id="play">カードを出す</button>
+  <div class="card">
+    <div id="result"></div>
+    <div id="remain"></div>
+    <ul class="list" id="board"></ul>
+  </div>
+  <button class="main" id="next">次のゲームへ</button>
+  <button id="skip">お題を変える</button>
+  <button id="toLobby">ロビーに戻る（メンバー変更）</button>
+</section>
+
+<button class="rulebtn" id="openRules">📖 ルール説明</button>
+<button id="leave" hidden>部屋から抜ける</button>
+</main>
+<dialog id="rules">
+  <h1>ルール説明</h1>
+  <p><b>全員で協力</b>して、配られた数字を小さい順に並べるゲームです。</p>
+  <h2>進め方</h2>
+  <ol>
+    <li>1人ずつ、1〜100の違う数字が配られます。自分の数字は<b>見せない・言わない</b>。</li>
+    <li>お題にそって、自分の数字の大きさを言葉で表現します。</li>
+    <li>みんなの言葉を比べて相談します。表現は言い直したり、言い足したりしてOK。</li>
+    <li>「自分が一番小さい」と思う人から順に「カードを出す」を押します。</li>
+    <li>最後まで小さい順に出せたら大成功！</li>
+  </ol>
+  <h2>表現の例</h2>
+  <p>お題「生き物の強さ」（1：弱い、100：強い）<br>数字が8なら「ハムスター」、90なら「ライオン」など。</p>
+  <h2>言ってはいけないこと</h2>
+  <ul>
+    <li>自分の数字そのもの</li>
+    <li>「かなり小さめ」「真ん中より上」など、数の大きさを直接伝える言葉</li>
+    <li>点数、順位、割合など、数字を連想させる言い方</li>
+  </ul>
+  <h2>ライフ</h2>
+  <p>グループで3ライフを持ちます。「カードを出す」を押すと、数字が全員の画面に表示されます。出した数字より小さい数字を持っている人がいたら、そのカードも公開され、1枚につきライフを1つ失います。</p>
+  <p>全員分を公開した時点でライフが残っていれば成功。ライフは次のゲームに持ち越し、3回成功で勝利です。0になったら失敗で、次は最初からです。</p>
+  <button class="main" id="close">閉じる</button>
+</dialog>
+<script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-database-compat.js"></script>
+<script>
+// ▼▼▼ FirebaseのRealtime DatabaseのURLをここに貼る ▼▼▼
+const DATABASE_URL = "https://dis-bi3-groupwork-default-rtdb.asia-southeast1.firebasedatabase.app";
+// ▲▲▲ 例: https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app ▲▲▲
+
+// お題: [お題, 1に近い, 100に近い]
+const THEMES = [
+["コンビニで買えるものの人気","人気がない","大人気"],
+["無人島に持っていきたいもの","いらない","絶対ほしい"],
+["生き物の強さ","弱い","強い"],
+["食べ物の値段の高級感","庶民的","超高級"],
+["おにぎりの具の人気","不人気","大人気"],
+["休日の過ごし方の充実度","むなしい","最高"],
+["子どもの頃になりたかった職業の人気","少数派","大人気"],
+["もらって嬉しいプレゼント","困る","超うれしい"],
+["旅行で行きたい場所","行きたくない","今すぐ行きたい"],
+["朝起きてテンションが上がること","下がる","爆上がり"],
+["乗り物の速さ","遅い","速い"],
+["身の回りのものの重さ","軽い","重い"],
+["怖いもの","全然怖くない","めちゃ怖い"],
+["寿司ネタの人気","不人気","大人気"],
+["カラオケで盛り上がる曲","静まる","大盛り上がり"],
+["学校の給食のメニューの人気","不人気","大人気"],
+["魔法がひとつ使えるならほしい能力","いらない","超ほしい"],
+["ヒーローの必殺技の強そうな名前","弱そう","強そう"],
+["ゾンビから逃げるとき持ちたい武器","役立たず","最強"],
+["言われて嬉しい一言","微妙","最高にうれしい"],
+["夏の風物詩のワクワク度","しない","すごくする"],
+["冬に食べたいもの","食べたくない","超食べたい"],
+["大きいもの","小さい","大きい"],
+["長生きしそうな生き物","短命","長寿"],
+["宝くじが当たったら買うもの（値段）","安い","高い"],
+["ドキドキする出来事","平常心","心臓バクバク"],
+["やる気が出る瞬間","出ない","みなぎる"],
+["地味にイラッとすること","気にならない","かなりイラッ"],
+["家にあったら嬉しい家電・設備","いらない","超ほしい"],
+["遠足のおやつの人気","不人気","大人気"],
+["ラーメンのトッピングの人気","不人気","大人気"],
+["動物のかわいさ","かわいくない","かわいすぎる"],
+["引っ越しで重視する条件","どうでもいい","絶対ゆずれない"],
+["透明人間になったらやりたいこと","やりたくない","すぐやりたい"],
+["オフィスにあったら嬉しいもの","いらない","超ほしい"],
+["仕事終わりのごほうび","ささやか","ぜいたく"],
+["会社の福利厚生にほしいもの","いらない","超ほしい"],
+["テレワークあるあるの発生頻度","めったにない","毎日ある"],
+["タイムマシンで見に行きたい時代・出来事","興味なし","絶対見たい"],
+["自慢できる特技","地味","すごい"]
+];
+
+const $ = id => document.getElementById(id);
+const KEY = "narabe-v2";
+let me = {pid: Math.random().toString(36).slice(2, 10), name: "", code: ""};
+try { Object.assign(me, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch(e) {} };
+
+let db, ref = null, room = null, shown = false, lastRound = null;
+
+function showError(msg) { $("error").textContent = msg; $("error").hidden = !msg; if (msg) scrollTo(0, 0); }
+const fail = e => showError("通信できませんでした。電波とFirebaseの設定を確認してください。" + (e && e.code ? `（${e.code}）` : ""));
+
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const members = () => Object.entries(room.players || {}).sort((a, b) => a[1].at - b[1].at);
+
+function connect(code) {
+  if (ref) ref.off();
+  me.code = code; save();
+  ref = db.ref("rooms/" + code);
+  ref.on("value", snap => {
+    const v = snap.val();
+    if (!v || !v.players || !v.players[me.pid]) return exit(v ? "部屋から退出しました。" : "部屋がなくなりました。");
+    room = v; render();
+  }, fail);
+}
+function exit(msg) {
+  if (ref) ref.off();
+  ref = room = null; me.code = ""; lastRound = null; save();
+  showError(msg || ""); render();
+}
+
+function nickname() {
+  me.name = $("name").value.trim(); save();
+  if (!me.name) showError("ニックネームを入力してください。");
+  return me.name;
+}
+const player = () => ({name: me.name, at: firebase.database.ServerValue.TIMESTAMP});
+
+async function createRoom() {
+  if (!nickname()) return;
+  showError("");
+  for (let i = 0; i < 10; i++) {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    // 使われていない番号（または1日以上前の部屋）だけを使う
+    const res = await db.ref("rooms/" + code).transaction(r =>
+      r && Date.now() - r.created < 86400000 ? undefined :
+      {created: Date.now(), host: me.pid, players: {[me.pid]: player()}}, undefined, false);
+    if (res.committed) return connect(code);
+  }
+  showError("部屋を作れませんでした。もう一度お試しください。");
+}
+async function joinRoom() {
+  if (!nickname()) return;
+  const code = $("joinCode").value.normalize("NFKC").trim();
+  if (!/^\d{4}$/.test(code)) return showError("4桁の部屋コードを入力してください。");
+  const snap = await db.ref("rooms/" + code).get();
+  if (!snap.exists()) return showError("その部屋は見つかりません。コードを確認してください。");
+  await db.ref(`rooms/${code}/players/${me.pid}`).set(player());
+  showError(""); connect(code);
+}
+
+// 数字を配ってゲーム開始。前のゲームが失敗か3勝済みなら、ライフと勝ち数を戻す
+function deal(prev) {
+  const ids = members().map(m => m[0]);
+  const nums = shuffle(Array.from({length: 100}, (_, i) => i + 1));
+  const reset = !prev || prev.life <= 0 || prev.wins >= 3;
+  const used = (room.used || 0) + 1;
+  const order = room.order || shuffle(THEMES.map((_, i) => i));
+  return ref.update({
+    order, used,
+    game: {
+      round: (room.round || 0) + 1,
+      cards: Object.fromEntries(ids.map((id, i) => [id, nums[i]])),
+      life: reset ? 3 : prev.life,
+      wins: reset ? 0 : prev.wins
+    },
+    round: (room.round || 0) + 1
+  }).catch(fail);
+}
+
+// 自分のカードを出す。より小さいカードが残っていたら、それも公開してライフを減らす
+function playCard() {
+  const pid = me.pid;
+  ref.child("game").transaction(g => {
+    if (!g) return g;
+    const played = g.played || [];
+    if (!(pid in g.cards) || g.life <= 0 || played.some(p => p.id === pid)) return;
+    const mine = g.cards[pid];
+    const done = new Set(played.map(p => p.id));
+    const smaller = Object.entries(g.cards)
+      .filter(([id, n]) => !done.has(id) && n < mine).sort((a, b) => a[1] - b[1]);
+    g.played = played.concat(smaller.map(([id]) => ({id, miss: true})), {id: pid});
+    g.life = Math.max(0, g.life - smaller.length);
+    if (g.played.length === Object.keys(g.cards).length && g.life > 0) g.wins++;
+    return g;
+  }).catch(fail);
+}
+
+function li(text, right, cls) {
+  const el = document.createElement("li");
+  const a = document.createElement("span"), b = document.createElement("b");
+  a.textContent = text; b.append(right);
+  el.append(a, b); if (cls) el.className = cls;
+  return el;
+}
+
+function render() {
+  const g = room && room.game;
+  $("home").hidden = !!room;
+  $("lobby").hidden = !room || !!g;
+  $("game").hidden = !g;
+  $("leave").hidden = !room;
+  document.querySelectorAll("[data-armed]").forEach(disarm);
+  if (!room) return;
+  const host = room.host === me.pid, list = members();
+  const name = id => (room.players[id] || {}).name || "（退出した人）";
+  if (!g) {
+    $("code").textContent = me.code;
+    $("count").textContent = `参加者 ${list.length}人`;
+    $("members").replaceChildren(...list.map(([id, p]) => {
+      let right = id === room.host ? "ホスト" : "";
+      if (host && id !== me.pid) {
+        right = document.createElement("button");
+        right.textContent = "退出させる";
+        right.onclick = () => ref.child("players/" + id).remove().catch(fail);
+      }
+      return li(p.name + (id === me.pid ? "（あなた）" : ""), right);
+    }));
+    $("start").hidden = !host;
+    $("start").disabled = list.length < 2;
+    $("waiting").hidden = host;
+    return;
+  }
+  if (g.round !== lastRound) { lastRound = g.round; shown = false; scrollTo(0, 0); }
+  const played = g.played || [], total = Object.keys(g.cards).length;
+  const mine = g.cards[me.pid], out = played.some(p => p.id === me.pid);
+  const over = g.life <= 0 || played.length === total;
+  const t = THEMES[room.order[(room.used - 1) % THEMES.length]];
+  $("info").textContent = `部屋 ${me.code}・成功 ${g.wins}/3`;
+  $("life").textContent = "ライフ " + ("❤️".repeat(g.life) || "0");
+  [$("theme").textContent, $("low").textContent, $("high").textContent] = [t[0], "1：" + t[1], "100：" + t[2]];
+  $("num").className = shown && mine ? "" : "hidden";
+  $("num").textContent = !mine ? "次のゲームから参加します" : shown ? mine : "タップして自分の数字を見る";
+  $("play").hidden = !mine || out || over;
+  $("result").textContent = !over ? "" : g.life <= 0 ? "失敗… 💥" : g.wins >= 3 ? "3回成功！勝利！🏆" : "成功！🎉";
+  $("remain").textContent = over ? "全員の数字" : `出たカード（残り${total - played.length}枚）`;
+  const rest = over ? Object.keys(g.cards).filter(id => !played.some(p => p.id === id))
+    .sort((a, b) => g.cards[a] - g.cards[b]).map(id => ({id})) : [];
+  $("board").replaceChildren(...played.concat(rest).map(p =>
+    li(name(p.id) + (p.miss ? " ✕出し遅れ" : ""), String(g.cards[p.id]), p.miss ? "miss" : "")));
+  $("next").hidden = !(host && over);
+  $("skip").hidden = !(host && !played.length);
+  $("toLobby").hidden = !host;
+}
+
+// 押し間違い防止：2回タップで実行
+function disarm(b) { b.textContent = b.dataset.armed; delete b.dataset.armed; }
+function twice(id, fn) {
+  $(id).onclick = () => {
+    const b = $(id);
+    if (b.dataset.armed) { disarm(b); fn(); }
+    else { b.dataset.armed = b.textContent; b.textContent = "もう一度タップで決定"; }
+  };
+}
+
+$("create").onclick = () => createRoom().catch(fail);
+$("join").onclick = () => joinRoom().catch(fail);
+$("start").onclick = () => deal(null);
+$("next").onclick = () => deal(room.game);
+$("skip").onclick = () => ref.update({used: room.used + 1}).catch(fail);
+$("num").onclick = () => { shown = !shown; render(); };
+twice("play", playCard);
+twice("toLobby", () => ref.child("game").remove().catch(fail));
+twice("leave", () => {
+  // ホストが抜けると部屋は解散
+  const target = room.host === me.pid ? ref : ref.child("players/" + me.pid);
+  ref.off(); target.remove().catch(fail); exit();
+});
+$("share").onclick = () => {
+  const url = location.origin + location.pathname + "?room=" + me.code;
+  navigator.clipboard.writeText(url).then(() => $("share").textContent = "コピーしました", () => prompt("このURLを共有してください", url));
+};
+$("openRules").onclick = () => { shown = false; render(); $("rules").showModal(); $("rules").scrollTop = 0; };
+$("close").onclick = () => $("rules").close();
+
+$("name").value = me.name;
+const invited = new URLSearchParams(location.search).get("room");
+if (invited) $("joinCode").value = invited;
+render();
+if (!DATABASE_URL) {
+  showError("準備中です：FirebaseのURLがまだ設定されていません。");
+  $("create").disabled = $("join").disabled = true;
+} else if (!window.firebase) {
+  fail();
+} else {
+  firebase.initializeApp({databaseURL: DATABASE_URL});
+  db = firebase.database();
+  // 再読み込みしても同じ部屋に戻る
+  if (me.code && (!invited || invited === me.code)) connect(me.code);
+}
+</script>
+</body>
+</html>
