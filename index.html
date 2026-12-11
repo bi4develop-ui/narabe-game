@@ -55,8 +55,8 @@ h2{font-size:1rem;margin:0}
 #num.wait{font-size:1.1rem;line-height:1.6;color:var(--ink)}
 #result{font-size:1.8rem;font-weight:900;border-radius:18px;animation:pop .45s ease-out}
 #result:empty{display:none}
-#result.win{background:#fff;border:6px dashed var(--mint);color:var(--purple)}
-#result.lose{background:#d9d6e8}
+#result.win{background:#1e9e62;border:5px solid #fff;color:#fff;font-size:2.2rem}
+#result.lose{background:#e0306a;border:5px solid #fff;color:#fff;font-size:2.2rem}
 ul.list{list-style:none;padding:0;margin:8px 0 0}
 .list li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f3f0ff;border-radius:14px;padding:8px 10px 8px 14px;margin-top:10px;text-align:left;min-height:48px}
 .list li.miss{background:#ffe0ea}
@@ -85,12 +85,57 @@ dialog h2{margin:16px 0 4px;color:var(--purple)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#timer{text-align:center;color:#fff;font-size:2.2rem;font-weight:900;line-height:1.2;margin:4px 0;text-shadow:0 3px 0 rgba(43,34,80,.35)}
+#timer.up{font-size:1.3rem;background:var(--pink);border-radius:18px;padding:8px}
+.mine{display:flex;gap:12px;align-items:stretch;margin:10px 0}
+.mine #num{width:104px;height:144px;margin:0;flex:none;font-size:3rem;border-width:6px;border-radius:18px}
+.mine #num.hidden::after{content:"めくる";margin-top:8px;font-size:.8rem}
+.answer{flex:1;min-width:0;background:#fff;border-radius:18px;padding:8px 10px;font-size:.8rem}
+.answer input{font-size:1rem;padding:8px;margin-top:2px}
+.answer button{margin-top:8px;padding:8px;background:var(--yellow)}
+.board{padding:12px 10px}
+.end{font-size:.8rem;color:#1f7fa8}
+.end.big{color:#c0356a}
+#line{list-style:none;margin:0;padding:0}
+#line li{display:flex;align-items:center;gap:8px;margin:8px 0;padding:6px 8px;background:#f3f0ff;border:3px solid #cfc4f5;border-radius:16px;text-align:left;min-height:64px;position:relative}
+#line li.me{border-color:var(--purple);background:#e9e2ff}
+#line li.drag{z-index:5;box-shadow:0 10px 20px rgba(43,34,80,.35);opacity:.95}
+#line .grip{flex:none;width:40px;align-self:stretch;display:grid;place-items:center;font-size:1.4rem;color:#8a7cc2;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#line .text{flex:1;min-width:0;overflow-wrap:anywhere}
+#line .text strong{display:block;font-size:1.05rem;line-height:1.35}
+#line .text small{color:#6a5f99}
+#line .face{flex:none;width:46px;height:58px;border-radius:10px;border:3px solid #fff;display:grid;place-items:center;font-size:1.35rem;font-weight:900;color:#fff;background:repeating-linear-gradient(45deg,#4cc9f0 0 8px,#3bb5e0 8px 16px)}
+#line li.open .face{background:#fff;color:var(--purple);border-color:var(--purple)}
+#line li.miss{background:#ffe0ea;border-color:var(--pink)}
+#line li.miss .face{color:var(--pink);border-color:var(--pink)}
+#line li.just .face{animation:flip .45s ease-out}
+.bar{flex-wrap:wrap;gap:6px}
+.bar button{white-space:nowrap;font-size:.8rem;padding:7px 10px;margin:0}
+.sticky{position:sticky;bottom:0}
+.record{border:3px solid #cfc4f5;border-radius:16px;padding:8px 10px;margin:12px 0;text-align:left}
+.record h2{margin:2px 0;font-size:1.05rem}
+.record small{color:#6a5f99}
+.record ol{list-style:none;margin:6px 0 0;padding:0}
+.record li{display:flex;gap:10px;align-items:center;border-top:1px solid #e5defb;padding:5px 0}
+.record li b{flex:none;width:2.2em;text-align:right;font-size:1.2rem;color:var(--purple)}
+.record li span{min-width:0;overflow-wrap:anywhere}
+.record li.miss{background:#ffe0ea}
+.record li.miss b{color:var(--pink)}
+.record.ok{border:4px solid #1e9e62;background:#f0fbf5}
+.record.ng{border:4px solid #e0306a;background:#fff5f8}
+.verdict{margin:-8px -10px 8px;padding:6px;border-radius:11px 11px 0 0;text-align:center;font-size:1.3rem;font-weight:900;color:#fff;background:#1e9e62}
+.ng .verdict{background:#e0306a}
+.record.ng li.miss{background:#ffd3e0}
+.verdict{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:6px 10px}
+.verdict span{flex:none}
+.record .verdict small{color:#fff;text-align:right;font-size:.8rem;min-width:0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
 <div class="bar">
+  <button id="openResults">📋 みんなの結果</button>
   <button id="openRules">❓ ルール</button>
   <button id="openMenu" hidden>☰ メニュー</button>
 </div>
@@ -126,24 +171,30 @@ dialog h2{margin:16px 0 4px;color:var(--purple)}
 </section>
 
 <section id="game" hidden>
-  <div class="status"><span id="info"></span><span id="life"></span></div>
+  <div class="status"><span id="info"></span></div>
   <div class="card theme">
     <span class="tag">お題</span><div id="theme"></div>
     <div class="scale"><span id="low"></span><span id="high"></span></div>
   </div>
+  <div id="timer"></div>
   <div id="result" class="card"></div>
-  <button id="num" class="hidden"></button>
-  <button class="main" id="play">カードを出す ✋</button>
-  <button class="main" id="next">次のゲームへ ▶</button>
-  <p id="over">ホストが次に進むのを待っています…</p>
-  <div class="card">
-    <h2 id="status"></h2>
-    <ul id="players"></ul>
+  <button class="main" id="next">次のお題へ ▶</button>
+  <div class="mine" id="mine">
+    <button id="num" class="hidden"></button>
+    <div class="answer">
+      <label for="word">あなたの回答（全員に見えます）</label>
+      <input id="word" maxlength="30" placeholder="例：ハムスター" autocomplete="off" enterkeyhint="done">
+      <button id="send">カードに書く ✏️</button>
+    </div>
   </div>
-  <div class="card">
+  <div class="card board">
     <h2 id="remain"></h2>
-    <ul class="list" id="board"></ul>
+    <div class="end">▲ 小さい（1）</div>
+    <ol id="line"></ol>
+    <div class="end big">▼ 大きい（100）</div>
   </div>
+  <button class="main" id="reveal">結果発表 🥁</button>
+  <p id="over"></p>
 </section>
 </main>
 <dialog id="menu">
@@ -153,16 +204,22 @@ dialog h2{margin:16px 0 4px;color:var(--purple)}
   <button id="leave" class="danger">部屋から抜ける</button>
   <button id="closeMenu">閉じる</button>
 </dialog>
+<dialog id="results">
+  <h1>みんなの結果</h1>
+  <p>発表が終わった全部屋のお題と回答です。上から、並べた順です。</p>
+  <div id="resultList"></div>
+  <button class="main sticky" id="closeResults">閉じる</button>
+</dialog>
+
 <dialog id="rules">
   <h1>ルール説明</h1>
-  <p><b>全員で協力</b>して、配られた数字を小さい順に並べるゲームです。</p>
+  <p><b>全員で協力</b>して、配られた数字の小さい順にカードを並べるゲームです。</p>
   <h2>進め方</h2>
   <ol>
     <li>1人ずつ、1〜100の違う数字が配られます。自分の数字は<b>見せない・言わない</b>。</li>
-    <li>お題にそって、自分の数字の大きさを言葉で表現します。</li>
-    <li>みんなの言葉を比べて相談します。表現は言い直したり、言い足したりしてOK。</li>
-    <li>「自分が一番小さい」と思う人から順に「カードを出す」を押します。</li>
-    <li>最後まで小さい順に出せたら大成功！</li>
+    <li>お題にそって、数字の大きさを言葉にして「カードに書く」を押します（書き直しOK）。</li>
+    <li>制限時間<b>10分</b>の中で話し合い、<b>≡を持って</b>カードを並べ替えます。上が小さい、下が大きいです。誰でも動かせます。</li>
+    <li>ホストが「結果発表」を押すと、上から順にめくられます。</li>
   </ol>
   <h2>表現の例</h2>
   <p>お題「生き物の強さ」（1：弱い、100：強い）<br>数字が8なら「ハムスター」、90なら「ライオン」など。</p>
@@ -172,9 +229,8 @@ dialog h2{margin:16px 0 4px;color:var(--purple)}
     <li>「かなり小さめ」「真ん中より上」など、数の大きさを直接伝える言葉</li>
     <li>点数、順位、割合など、数字を連想させる言い方</li>
   </ul>
-  <h2>失敗とライフ</h2>
-  <p>グループで3ライフを持ちます。出した数字より小さい数字を持っている人がいたら、その時点で<b>そのお題は失敗</b>です。ライフが1つ減り、全員の数字を公開して次のお題に進みます。</p>
-  <p>ミスなく全員が出せたら成功。ライフを残して3回成功すれば勝利です。ライフが0になったらゲームオーバーで、最初からやり直します。</p>
+  <h2>結果</h2>
+  <p>全部小さい順なら成功、1枚でも順番がちがえば失敗です。終わったら次のお題で遊べます。</p>
   <button class="main" id="close">閉じる</button>
 </dialog>
 <script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-app-compat.js"></script>
@@ -231,7 +287,8 @@ let me = {pid: Math.random().toString(36).slice(2, 10), name: "", code: ""};
 try { Object.assign(me, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch(e) {} };
 
-let listed = null, db, ref = null, room = null, shown = false, lastRound = null, seen = 0;
+let listed = null, db, ref = null, room = null, shown = false, lastRound = null;
+let offset = 0, lastUsed = 0, flipped = 0, flipTimer = null, justFlipped = -1, dragging = null;
 
 function showError(msg) { $("error").textContent = msg; $("error").hidden = !msg; if (msg) scrollTo(0, 0); }
 const fail = e => showError("通信できませんでした。電波とFirebaseの設定を確認してください。" + (e && e.code ? `（${e.code}）` : ""));
@@ -314,11 +371,10 @@ function watchList() {
   }, () => $("rooms").replaceChildren());
 }
 
-// 数字を配ってゲーム開始。前のゲームが失敗か3勝済みなら、ライフと勝ち数を戻す
+// 数字を配ってゲーム開始
 function deal(prev) {
   const ids = members().map(m => m[0]);
   const nums = shuffle(Array.from({length: 100}, (_, i) => i + 1));
-  const reset = !prev || prev.life <= 0 || prev.wins >= 3;
   const used = (room.used || 0) + 1;
   const order = room.order || shuffle(THEMES.map((_, i) => i));
   return ref.update({
@@ -326,29 +382,167 @@ function deal(prev) {
     game: {
       round: (room.round || 0) + 1,
       cards: Object.fromEntries(ids.map((id, i) => [id, nums[i]])),
-      life: reset ? 3 : prev.life,
-      wins: reset ? 0 : prev.wins
+      line: shuffle(ids.slice()),
+      end: deadline()
     },
     round: (room.round || 0) + 1
   }).catch(fail);
 }
 
-// 自分のカードを出す。より小さいカードが残っていたら、それも公開してライフを減らす
-function playCard() {
-  const pid = me.pid;
+const now = () => Date.now() + offset;
+const deadline = () => Math.round(now() + 10 * 60000);
+const inOrder = g => g.line.every((id, i) => i === 0 || g.cards[g.line[i - 1]] < g.cards[id]);
+
+// 結果発表：全員の画面でカードをめくる
+function themeOf(g) {
+  const std = room.order.filter(i => i < STANDARD), tricky = room.order.filter(i => i >= STANDARD);
+  const later = tricky.concat(std.slice().reverse());
+  return THEMES[g.round === 1 ? std[(room.used - 1) % std.length] : later[(room.used - 2) % later.length]];
+}
+
+// 結果を「みんなの結果」に残す（部屋を解散しても消えない）
+function saveResult(g) {
+  const t = themeOf(g), words = g.words || {};
+  return db.ref("results/" + me.code + "-" + g.end).set({
+    at: Math.round(now()),
+    host: (room.players[room.host] || {}).name || "ホスト",
+    theme: t[0], low: t[1], high: t[2],
+    ok: inOrder(g),
+    cards: g.line.map(id => ({name: (room.players[id] || {}).name || "退出した人", word: words[id] || "", n: g.cards[id]}))
+  });
+}
+
+async function showResults() {
+  const box = $("resultList");
+  const add = (parent, tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; parent.append(el); return el; };
+  box.replaceChildren();
+  add(box, "p", "読み込み中…");
+  try {
+    const all = Object.values((await db.ref("results").get()).val() || {}).sort((a, b) => b.at - a.at);
+    box.replaceChildren();
+    if (!all.length) add(box, "p", "まだ結果はありません");
+    all.forEach(r => {
+      const item = add(box, "div");
+      item.className = "record " + (r.ok ? "ok" : "ng");
+      const head = add(item, "div");
+      head.className = "verdict";
+      add(head, "span", r.ok ? "🎉 成功" : "💥 失敗");
+      add(head, "small", `${r.host}の部屋　${new Date(r.at).toLocaleTimeString("ja-JP", {hour: "2-digit", minute: "2-digit"})}`);
+      add(item, "h2", r.theme);
+      add(item, "small", `1：${r.low} 〜 100：${r.high}`);
+      const list = add(item, "ol");
+      let max = 0;
+      Object.values(r.cards || {}).forEach(c => {
+        const row = add(list, "li"), miss = c.n < max;
+        max = Math.max(max, c.n);
+        if (miss) row.className = "miss";
+        add(row, "b", c.n);
+        const text = add(row, "span", c.word || "（回答なし）");
+        add(text, "small", "　" + c.name + (miss ? "　💦順番ちがい" : ""));
+      });
+    });
+  } catch (e) {
+    box.replaceChildren();
+    add(box, "p", "読み込めませんでした");
+  }
+}
+
+function reveal() {
+  let done = null;
   ref.child("game").transaction(g => {
     if (!g) return g;
-    const played = g.played || [];
-    if (!(pid in g.cards) || g.life <= 0 || played.some(p => p.miss || p.id === pid)) return;
-    const mine = g.cards[pid];
-    const done = new Set(played.map(p => p.id));
-    const smaller = Object.entries(g.cards)
-      .filter(([id, n]) => !done.has(id) && n < mine).sort((a, b) => a[1] - b[1]);
-    g.played = played.concat(smaller.map(([id]) => ({id, miss: true})), {id: pid});
-    if (smaller.length) g.life--;
-    else if (g.played.length === Object.keys(g.cards).length) g.wins++;
+    if (g.open) return;
+    g.open = true;
+    done = g;
+    return g;
+  }).then(res => res.committed && done && saveResult(done)).catch(fail);
+}
+
+// カードを移動する（beforeの直前へ。nullなら末尾）
+function move(id, before) {
+  ref.child("game").transaction(g => {
+    if (!g) return g;
+    if (g.open) return;
+    const line = g.line.filter(x => x !== id);
+    const at = before ? line.indexOf(before) : -1;
+    line.splice(at < 0 ? line.length : at, 0, id);
+    g.line = line;
     return g;
   }).catch(fail);
+}
+
+function startDrag(e, el) {
+  if (dragging) return;
+  e.preventDefault();
+  const grip = e.currentTarget, list = $("line");
+  dragging = el; el.classList.add("drag"); grip.setPointerCapture(e.pointerId);
+  let last = e.clientY, shift = 0;
+  const onMove = ev => {
+    shift += ev.clientY - last; last = ev.clientY;
+    // 隣のカードの中央を越えたら入れ替える
+    const swap = (other, before) => {
+      const top = el.offsetTop;
+      list.insertBefore(before ? el : other, before ? other : el);
+      shift -= el.offsetTop - top;
+      grip.setPointerCapture(ev.pointerId);
+    };
+    const mid = el.offsetTop + shift + el.offsetHeight / 2;
+    const prev = el.previousElementSibling, next = el.nextElementSibling;
+    if (prev && mid < prev.offsetTop + prev.offsetHeight / 2) swap(prev, true);
+    else if (next && mid > next.offsetTop + next.offsetHeight / 2) swap(next, false);
+    el.style.transform = `translateY(${shift}px)`;
+    if (ev.clientY < 70) scrollBy(0, -12); else if (ev.clientY > innerHeight - 70) scrollBy(0, 12);
+  };
+  const onEnd = () => {
+    grip.removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", onEnd); removeEventListener("pointercancel", onEnd);
+    const before = el.nextElementSibling ? el.nextElementSibling.dataset.id : null;
+    dragging = null; el.classList.remove("drag"); el.style.transform = "";
+    if (room && room.game) { move(el.dataset.id, before); render(); }
+  };
+  grip.addEventListener("pointermove", onMove);
+  addEventListener("pointerup", onEnd); addEventListener("pointercancel", onEnd);
+}
+
+// 発表：小さい側から1枚ずつめくる
+function stepFlip() {
+  flipTimer = null;
+  if (!room || !room.game || !room.game.open) return;
+  justFlipped = flipped++;
+  render();
+  justFlipped = -1;
+}
+
+function tick() {
+  const g = room && room.game;
+  if (!g || g.open || !g.end) return;
+  const left = Math.max(0, Math.ceil((g.end - now()) / 1000));
+  $("timer").className = left ? "" : "up";
+  $("timer").textContent = left ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "⏰ 時間です！カードを並べてください";
+}
+
+function renderLine(g, name) {
+  if (dragging) return;
+  const words = g.words || {};
+  let max = 0;
+  $("line").replaceChildren(...g.line.map((id, i) => {
+    const el = document.createElement("li"), open = g.open && i < flipped, n = g.cards[id];
+    el.dataset.id = id;
+    const miss = open && n < max;
+    if (open) max = Math.max(max, n);
+    el.className = [id === me.pid && "me", open && "open", miss && "miss", i === justFlipped && "just"].filter(Boolean).join(" ");
+    const grip = document.createElement("span"), text = document.createElement("div"), face = document.createElement("span");
+    grip.className = "grip"; grip.textContent = "≡"; grip.hidden = !!g.open;
+    grip.addEventListener("pointerdown", e => startDrag(e, el));
+    text.className = "text";
+    const word = document.createElement("strong"), who = document.createElement("small");
+    word.textContent = words[id] || "（まだ書いていません）";
+    who.textContent = name(id) + (id === me.pid ? "（あなた）" : "") + (miss ? "　💦順番ちがい" : "");
+    text.append(word, who);
+    face.className = "face"; face.textContent = open ? n : "？";
+    el.append(grip, text, face);
+    return el;
+  }));
 }
 
 function li(text, right, cls) {
@@ -369,7 +563,7 @@ function render() {
   document.querySelectorAll("[data-armed]").forEach(disarm);
   if (room) {
     const isHost = room.host === me.pid;
-    $("skip").hidden = !(isHost && g && !(g.played || []).length);
+    $("skip").hidden = !(isHost && g && !g.open);
     $("toLobby").hidden = !(isHost && g);
     $("leave").textContent = isHost ? "💥 部屋を解散する" : "🚪 部屋から抜ける";
   }
@@ -393,44 +587,32 @@ function render() {
     $("waiting").hidden = host;
     return;
   }
-  if (g.round !== lastRound) { lastRound = g.round; shown = false; seen = 0; scrollTo(0, 0); }
-  const played = g.played || [], total = Object.keys(g.cards).length;
-  const mine = g.cards[me.pid], out = played.some(p => p.id === me.pid);
-  const failed = played.some(p => p.miss);
-  const over = failed || played.length === total;
+  if (g.round !== lastRound) { lastRound = g.round; shown = false; flipped = 0; $("word").value = (g.words || {})[me.pid] || ""; scrollTo(0, 0); }
+  if (!g.open) { flipped = 0; clearTimeout(flipTimer); flipTimer = null; }
+  else if (flipped < g.line.length && !flipTimer) flipTimer = setTimeout(stepFlip, flipped ? 1200 : 800);
+  const mine = g.cards[me.pid];
+  const over = !!g.open && flipped >= g.line.length;
+  const failed = over && !inOrder(g);
   // 部屋の最初の1回は標準のお題、2回目以降は少しひねったお題（出し切ったら標準に戻る）
-  const std = room.order.filter(i => i < STANDARD), tricky = room.order.filter(i => i >= STANDARD);
-  const later = tricky.concat(std.slice().reverse());
-  const t = THEMES[g.round === 1 ? std[(room.used - 1) % std.length] : later[(room.used - 2) % later.length]];
-  $("info").textContent = `部屋 ${me.code}｜成功 ${"★".repeat(Math.min(g.wins, 3))}${"☆".repeat(Math.max(3 - g.wins, 0))}`;
-  $("life").textContent = "❤️".repeat(g.life) + "🤍".repeat(Math.max(3 - g.life, 0));
+  if (!(g.words || {})[me.pid] && document.activeElement !== $("word") && lastUsed !== room.used) $("word").value = "";
+  lastUsed = room.used;
+  const t = themeOf(g);
+  $("info").textContent = `部屋 ${me.code}`;
   [$("theme").textContent, $("low").textContent, $("high").textContent] = [t[0], "1：" + t[1], "100：" + t[2]];
   $("num").className = !mine ? "wait" : shown ? "" : "hidden";
-  $("num").textContent = !mine ? "次のゲームから参加します" : shown ? mine : "？";
-  $("play").hidden = !mine || out || over;
-  $("num").hidden = over;
+  $("num").textContent = !mine ? "次から" : shown ? mine : "？";
+  $("mine").hidden = !mine || !!g.open;
+  $("timer").hidden = !!g.open;
   $("result").className = "card " + (failed ? "lose" : "win");
-  $("result").textContent = !over ? "" : failed ? (g.life <= 0 ? "ゲームオーバー 💀" : "失敗… 💥 ライフ-1") : g.wins >= 3 ? "3回成功！勝利！🏆" : "成功！🎉";
-  $("remain").textContent = over ? "全員の数字" : `出たカード（残り${total - played.length}枚）`;
-  const rest = over ? Object.keys(g.cards).filter(id => !played.some(p => p.id === id))
-    .sort((a, b) => g.cards[a] - g.cards[b]).map(id => ({id})) : [];
-  $("board").replaceChildren(...played.concat(rest).map(p =>
-    li(name(p.id) + (p.miss ? " 💦出し遅れ" : ""), String(g.cards[p.id]), p.miss ? "miss" : "")));
-  [...$("board").children].slice(seen).forEach(el => el.classList.add("pop"));
-  seen = $("board").children.length;
+  $("result").textContent = !over ? "" : failed ? "失敗… 💥" : "成功！🎉";
+  const blank = g.line.filter(id => !(g.words || {})[id]).length;
+  $("remain").textContent = g.open ? "結果発表" : blank ? `≡を持って並べ替え（未回答 ${blank}人）` : "≡を持って並べ替え";
+  renderLine(g, name);
+  $("reveal").hidden = !(host && !g.open);
   $("next").hidden = !(host && over);
-  $("next").textContent = g.life <= 0 || g.wins >= 3 ? "最初から遊ぶ 🔁" : "次のお題へ ▶";
-  $("over").hidden = !(over && !host);
-  const isOut = id => played.some(p => p.id === id);
-  const waiting = list.filter(([id]) => id in g.cards && !isOut(id)).length;
-  $("status").textContent = over ? "メンバー" : `まだ出していない人：${waiting}人`;
-  $("players").replaceChildren(...list.map(([id, p]) => {
-    const el = document.createElement("li");
-    const state = !(id in g.cards) ? "late" : isOut(id) ? "out" : "wait";
-    el.textContent = {late: "👀 ", out: "✅ ", wait: over ? "🃏 " : "🤔 "}[state] + p.name + (state === "late" ? "（次から）" : "");
-    el.className = state + (id === me.pid ? " me" : "");
-    return el;
-  }));
+  $("over").hidden = host ? true : !!g.open && !over;
+  $("over").textContent = over ? "ホストが次に進むのを待っています…" : "並べ終わったら、ホストが結果発表します";
+  tick();
 }
 
 // 押し間違い防止：2回タップで実行
@@ -454,9 +636,17 @@ $("create").onclick = () => createRoom().catch(fail);
 $("join").onclick = () => joinRoom().catch(fail);
 $("start").onclick = () => deal(null);
 $("next").onclick = () => deal(room.game);
-$("skip").onclick = () => { $("menu").close(); ref.update({used: room.used + 1}).catch(fail); };
+$("skip").onclick = () => { $("menu").close(); $("word").value = ""; ref.update({used: room.used + 1, "game/words": null, "game/end": deadline()}).catch(fail); };
+function sendWord() {
+  const text = $("word").value.trim(), item = ref.child("game/words/" + me.pid);
+  $("word").blur();
+  (text ? item.set(text) : item.remove()).catch(fail);
+}
+$("send").onclick = sendWord;
+$("word").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) sendWord(); };
+twice("reveal", reveal);
+setInterval(tick, 500);
 $("num").onclick = () => { shown = !shown; render(); };
-twice("play", playCard);
 twice("toLobby", () => { $("menu").close(); ref.child("game").remove().catch(fail); });
 $("openMenu").onclick = () => { shown = false; render(); $("menu").showModal(); };
 $("closeMenu").onclick = () => $("menu").close();
@@ -472,6 +662,8 @@ $("share").onclick = () => {
 };
 $("openRules").onclick = () => { shown = false; render(); $("rules").showModal(); $("rules").scrollTop = 0; };
 $("close").onclick = () => $("rules").close();
+$("openResults").onclick = () => { shown = false; if (room) render(); $("results").showModal(); $("results").scrollTop = 0; showResults(); };
+$("closeResults").onclick = () => $("results").close();
 
 $("name").value = me.name;
 const invited = new URLSearchParams(location.search).get("room");
@@ -485,6 +677,7 @@ if (!DATABASE_URL) {
 } else {
   firebase.initializeApp({databaseURL: DATABASE_URL});
   db = firebase.database();
+  db.ref(".info/serverTimeOffset").on("value", s => { offset = s.val() || 0; });
   watchList();
   // 再読み込みしても同じ部屋に戻る
   if (me.code && (!invited || invited === me.code)) connect(me.code);
