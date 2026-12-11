@@ -34,6 +34,10 @@ h2{font-size:1rem;margin:0}
 .tabs button:active{box-shadow:none;transform:none}
 .tabs button.on{background:var(--purple);color:#fff}
 #hostBox small{display:block;margin-top:10px}
+#rooms:not(:empty)::before{content:"開いている部屋（タップで参加）";display:block;font-size:.85rem;margin-top:10px}
+#rooms button{display:flex;justify-content:space-between;background:#efeaff;box-shadow:none;border:2px solid #cfc4f5;margin-top:8px;text-align:left}
+#rooms button b{color:var(--purple)}
+.hint{margin:14px 0 0;font-size:.85rem}
 #code{font-size:3.6rem;font-weight:900;letter-spacing:.18em;line-height:1.2;color:var(--purple)}
 #share{margin-top:6px;background:#efeaff;box-shadow:none}
 #waiting{color:#fff;text-align:center}
@@ -102,6 +106,8 @@ dialog h2{margin:16px 0 4px;color:var(--purple)}
     </div>
     <input id="name" maxlength="12" placeholder="ニックネーム">
     <div id="joinBox">
+      <div id="rooms"></div>
+      <p class="hint" id="codeHint">部屋コードを入力して参加</p>
       <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="部屋コード（4桁）">
       <button class="main" id="join">参加する 🎉</button>
     </div>
@@ -225,7 +231,7 @@ let me = {pid: Math.random().toString(36).slice(2, 10), name: "", code: ""};
 try { Object.assign(me, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch(e) {} };
 
-let db, ref = null, room = null, shown = false, lastRound = null, seen = 0;
+let listed = null, db, ref = null, room = null, shown = false, lastRound = null, seen = 0;
 
 function showError(msg) { $("error").textContent = msg; $("error").hidden = !msg; if (msg) scrollTo(0, 0); }
 const fail = e => showError("通信できませんでした。電波とFirebaseの設定を確認してください。" + (e && e.code ? `（${e.code}）` : ""));
@@ -242,11 +248,18 @@ const members = () => Object.entries(room.players || {}).sort((a, b) => a[1].at 
 function connect(code) {
   if (ref) ref.off();
   me.code = code; save();
+  listed = null;
   ref = db.ref("rooms/" + code);
   ref.on("value", snap => {
     const v = snap.val();
     if (!v || !v.players || !v.players[me.pid]) return exit(v ? "部屋から退出しました。" : "部屋がなくなりました。");
     room = v; render();
+    // 一覧に載せるのは開始前の部屋だけ（ホストの端末が出し入れする）
+    if (v.host === me.pid && listed !== !v.game) {
+      listed = !v.game;
+      const item = db.ref("list/" + code);
+      (listed ? item.set({name: v.players[me.pid].name, at: v.created}) : item.remove()).catch(() => {});
+    }
   }, fail);
 }
 function exit(msg) {
@@ -281,8 +294,24 @@ async function joinRoom() {
   if (!/^\d{4}$/.test(code)) return showError("4桁の部屋コードを入力してください。");
   const snap = await db.ref("rooms/" + code).get();
   if (!snap.exists()) return showError("その部屋は見つかりません。コードを確認してください。");
+  const target = snap.val();
+  if (target.game && !(target.players || {})[me.pid]) return showError("その部屋はもう開始しています。ホストがロビーに戻ると参加できます。");
   await db.ref(`rooms/${code}/players/${me.pid}`).set(player());
   showError(""); connect(code);
+}
+
+// 開いている部屋の一覧（6時間より古いものは出さない）
+function watchList() {
+  db.ref("list").on("value", snap => {
+    const open = Object.entries(snap.val() || {}).filter(([, v]) => Date.now() - v.at < 6 * 3600000).sort((a, b) => a[1].at - b[1].at);
+    $("rooms").replaceChildren(...open.map(([code, v]) => {
+      const b = document.createElement("button"), a = document.createElement("span"), c = document.createElement("b");
+      a.textContent = `🏠 ${v.name} さんの部屋`; c.textContent = code; b.append(a, c);
+      b.onclick = () => { $("joinCode").value = code; joinRoom().catch(fail); };
+      return b;
+    }));
+    $("codeHint").textContent = open.length ? "または部屋コードを入力" : "部屋コードを入力して参加";
+  }, () => $("rooms").replaceChildren());
 }
 
 // 数字を配ってゲーム開始。前のゲームが失敗か3勝済みなら、ライフと勝ち数を戻す
@@ -434,6 +463,7 @@ $("closeMenu").onclick = () => $("menu").close();
 twice("leave", () => {
   // ホストが抜けると部屋は解散
   const target = room.host === me.pid ? ref : ref.child("players/" + me.pid);
+  if (room.host === me.pid) db.ref("list/" + me.code).remove().catch(() => {});
   ref.off(); target.remove().catch(fail); exit();
 });
 $("share").onclick = () => {
@@ -455,6 +485,7 @@ if (!DATABASE_URL) {
 } else {
   firebase.initializeApp({databaseURL: DATABASE_URL});
   db = firebase.database();
+  watchList();
   // 再読み込みしても同じ部屋に戻る
   if (me.code && (!invited || invited === me.code)) connect(me.code);
 }
